@@ -1,30 +1,34 @@
 # Sunset Shores — Beach Football
 
-![make.fun](https://make.fun/badge/best-soccer-game-20261207-1600.svg)
-![rank](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/rank.svg)
-![reward](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/reward.svg)
+[![make.fun](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
+[![rank](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
+[![reward](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
 
-Game sepak bola pantai 5v5 pseudo-3D saat golden hour: pitch pasir, gawang bambu, dan angin laut yang membelokkan shot. Main passing segitiga, pressing lawan, shot yang naik melengkung, atur stamina, sampai full-time lalu rematch.
+Entry untuk [bounty make.fun](https://make.fun/bounty/best-soccer-game-20261207-1600).
 
-Bounty: https://make.fun/bounty/best-soccer-game-20261207-1600
+**Sunset Shores — Beach Football** adalah game sepak bola pantai 5v5 saat golden hour dengan tampilan pseudo-3D. Pertandingan dimainkan di pitch pasir dengan gawang bambu, ditemani angin laut yang memengaruhi arah dan laju bola. Tim bermain dengan passing segitiga dan pressing untuk merebut bola, lalu menyelesaikan serangan dengan shot yang naik melambung ke gawang. Setiap pemain punya stamina yang harus dijaga selama pertandingan, dan laga berakhir di full-time dengan opsi rematch untuk langsung bertanding lagi.
 
-## Cara main
+## Kontrol
 
-- **WASD** — gerak pemain
+- **WASD** — bergerak
 - **Shift** — sprint
-- **J** — pass
+- **J** — passing
 - **K** — shot
-- **Space** — press
-- **Q** — switch pemain
-- **Klik** — kontrol tambahan lewat mouse
+- **Space** — aksi / tekel
+- **Q** — ganti pemain
+- **Klik** — kontrol dengan mouse
 
-## Cara jalan
+## Menjalankan
+
+Jalankan server lokal:
 
 ```bash
 node serve.ts
 ```
 
-Entry bounty: `main.ts` (Node 22).
+Lalu buka alamat lokal yang ditampilkan di terminal pada browser.
+
+File `main.ts` berjalan dengan Node 22 untuk membangun dossier entry.
 
 ## Lisensi
 
