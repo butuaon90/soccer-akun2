@@ -1,36 +1,29 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sunset Shores — Beach Football</title>
+<title>Sunset Shores 7v7 — Gust &amp; Bicycle Beach Cup</title>
 <style>
-  html, body {
-    margin: 0;
-    height: 100%;
-    overflow: hidden;
-    background: #2a1e4f;
-    display: grid;
-    place-items: center;
-  }
-  #game {
-    display: block;
-    touch-action: none;
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
-  }
-  #status {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+  html, body { margin: 0; padding: 0; background: #2a1440; height: 100%; overflow: hidden; }
+  #wrap { display: flex; align-items: center; justify-content: center; height: 100%; }
+  canvas { width: min(100vw, 177.78vh); height: auto; display: block; box-shadow: 0 12px 60px rgba(0,0,0,.55); }
 </style>
 </head>
 <body>
-<canvas id="game" width="1280" height="720" aria-label="Sunset Shores beach football: five against five on a sand pitch at golden hour. Move with WASD, sprint with Shift, hold J to pass, hold K for a rising shot, Space to press, Q to switch player, or click to pass to a patch of sand."></canvas>
-<p id="status" role="status" aria-live="polite">Sunset Shores beach football. Press Enter to kick off.</p>
-<script type="module" src="./src/main.js"></script>
+<div id="wrap"><canvas id="game" width="1280" height="720"></canvas></div>
+<script src="src/config.js"></script>
+<script src="src/random.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/world.js"></script>
+<script src="src/ball.js"></script>
+<script src="src/players.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/input.js"></script>
+<script src="src/crowd.js"></script>
+<script src="src/render.js"></script>
+<script src="src/shots.js"></script>
+<script src="src/main.js"></script>
 </body>
 </html>
