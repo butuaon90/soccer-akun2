@@ -1,95 +1,45 @@
-// Sunset Shores beach football: pitch geometry, kit colours and tuning.
-// The pitch is a 100 x 60 world drawn in gentle perspective: the far touchline
-// is narrower and higher on screen, the near touchline wider and lower, so
-// players near the camera stand taller. Every other module works in world
-// units and only the renderer converts through projectPitchPoint.
+// config.js — pitch geometry, kit colours, match tuning for Sunset Shores 7v7.
+const VIEW_W = 1280;
+const VIEW_H = 720;
 
-export function projectPitchPoint(x, y) {
-  const t = clamp(y / PITCH.height, 0, 1);
-  const screenY = VIEW.topY + t * (VIEW.bottomY - VIEW.topY);
-  const halfWidth = VIEW.topHalf + t * (VIEW.bottomHalf - VIEW.topHalf);
-  const screenX = VIEW.centerX + ((x - PITCH.width / 2) / (PITCH.width / 2)) * halfWidth;
-  const scale = 0.62 + t * 0.74;
-  return { x: screenX, y: screenY, scale, t };
-}
+// The whole sand pitch fits one screen: both goals, both teams, always visible.
+const PITCH = { x: 86, y: 168, w: 1108, h: 452 };
+const GOAL_H = 150;          // goal mouth height on screen (big, readable)
+const GOAL_DEPTH = 46;
+const MATCH_SECONDS = 150;   // real seconds for a full 90-minute match clock
+const TEAM_SIZE = 7;         // 7v7: keeper + 2 backs + 2 mids + 2 forwards
 
-export function unprojectScreenPoint(screenX, screenY) {
-  const t = clamp((screenY - VIEW.topY) / (VIEW.bottomY - VIEW.topY), 0, 1);
-  const halfWidth = VIEW.topHalf + t * (VIEW.bottomHalf - VIEW.topHalf);
-  const x = PITCH.width / 2 + ((screenX - VIEW.centerX) / halfWidth) * (PITCH.width / 2);
-  return { x: clamp(x, 0, PITCH.width), y: t * PITCH.height };
-}
-
-export function clamp(value, low, high) {
-  return value < low ? low : value > high ? high : value;
-}
-
-export function distanceBetween(ax, ay, bx, by) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  return Math.sqrt(dx * dx + dy * dy);
-}
-
-export const VIEW = {
-  width: 1280,
-  height: 720,
-  centerX: 640,
-  topY: 172,
-  bottomY: 626,
-  topHalf: 448,
-  bottomHalf: 606,
-};
-
-export const PITCH = {
-  width: 100,
-  height: 60,
-  goalHalfWidth: 7.5,
-  goalHeight: 4.6,
-  boxDepth: 15,
-  boxHalfWidth: 17,
-  centreCircleRadius: 9,
-};
-
-export const MATCH = {
-  durationSeconds: 120,
-  teamSize: 5,
-  goalCelebrationSeconds: 2.8,
-  kickInSeconds: 1.1,
-};
-
-export const TEAMS = [
-  {
-    name: 'SUNSET',
-    shirt: '#12b5a5',
-    shirtDark: '#0a7d74',
-    shorts: '#ffffff',
-    keeperShirt: '#7c3aed',
-    attackDirection: 1,
-  },
-  {
-    name: 'CORAL',
-    shirt: '#f43f4e',
-    shirtDark: '#b91c2e',
-    shorts: '#172554',
-    keeperShirt: '#a3e635',
-    attackDirection: -1,
-  },
+const TEAMS = [
+  { name: "SUNSET", short: "SUN", kit: "#00b8a9", kitDark: "#007f74", trim: "#fff7e0",
+    shorts: "#ffffff", keeper: "#8b3dff", attacksRight: true },
+  { name: "CORAL", short: "COR", kit: "#ff4757", kitDark: "#c81e3a", trim: "#ffe9ec",
+    shorts: "#14213d", keeper: "#ffd32a", attacksRight: false }
 ];
 
-export const TUNING = {
-  playerWalkSpeed: 17,
-  playerSprintSpeed: 25,
-  aiSpeed: 16.5,
-  keeperSpeed: 21,
-  sandBallDeceleration: 16,
-  ballGravity: 26,
-  passBaseSpeed: 30,
-  shotBaseSpeed: 46,
-  tackleRange: 3.4,
-  possessionRange: 2.1,
-  staminaDrainPerSecond: 0.32,
-  staminaRegenPerSecond: 0.16,
-};
+// Formation homes as fractions of the pitch for the team attacking right.
+// The other team mirrors x. Roles drive AI behaviour and cover readability.
+const FORMATION = [
+  { role: "keeper",  num: 1,  fx: 0.035, fy: 0.50 },
+  { role: "back",    num: 4,  fx: 0.20,  fy: 0.26 },
+  { role: "back",    num: 5,  fx: 0.20,  fy: 0.74 },
+  { role: "mid",     num: 8,  fx: 0.40,  fy: 0.34 },
+  { role: "mid",     num: 10, fx: 0.44,  fy: 0.66 },
+  { role: "forward", num: 9,  fx: 0.62,  fy: 0.42 },
+  { role: "forward", num: 11, fx: 0.66,  fy: 0.64 }
+];
 
-export const SKIN_TONES = ['#f2c79b', '#d99a63', '#a96b3f', '#7c4a2d', '#f7d7b5'];
-export const HAIR_COLOURS = ['#201612', '#4a2c17', '#0f0f12', '#8a5a2b', '#e8e3d8'];
+const TUNING = {
+  playerSpeed: 215,        // px/s jogging on sand
+  sprintSpeed: 320,
+  aiSpeed: 198,
+  sandFriction: 1.55,      // ball decel factor: passes travel, then grip in sand
+  passSpeed: 560,
+  throughSpeed: 640,
+  shotSpeed: 880,
+  gravity: 1500,           // ball height (z) gravity for rising shots
+  windMax: 150,            // px/s sideways push on airborne balls at full gust
+  staminaDrain: 0.30,      // per second of sprinting in the heat
+  staminaRegen: 0.16,
+  tackleRange: 46,
+  keeperReach: 74
+};

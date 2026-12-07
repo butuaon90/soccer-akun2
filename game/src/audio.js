@@ -1,156 +1,54 @@
-// Procedural WebAudio sound: referee whistle, sand-softened kicks, post
-// clang, crowd cheer and a gentle wash of waves. No audio files, no network.
-
-export function createBeachAudio() {
-  let context = null;
-  let master = null;
-  let wavesStarted = false;
-
-  function ensureContext() {
-    if (context) {
-      if (context.state === 'suspended') context.resume();
-      return true;
-    }
-    try {
-      const AudioCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtor) return false;
-      context = new AudioCtor();
-      master = context.createGain();
-      master.gain.value = 0.5;
-      master.connect(context.destination);
-      startWaves();
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  function startWaves() {
-    if (wavesStarted || !context) return;
-    wavesStarted = true;
-    const source = noiseSource(2.5);
-    const filter = context.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 420;
-    const gain = context.createGain();
-    gain.gain.value = 0.035;
-    const swell = context.createOscillator();
-    swell.frequency.value = 0.09;
-    const swellGain = context.createGain();
-    swellGain.gain.value = 0.02;
-    swell.connect(swellGain);
-    swellGain.connect(gain.gain);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(master);
-    source.start();
-    swell.start();
-  }
-
-  function noiseSource(seconds) {
-    const buffer = context.createBuffer(1, context.sampleRate * seconds, context.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    return source;
-  }
-
-  function tone(frequency, seconds, type, volume, slideTo) {
-    if (!context) return;
-    const osc = context.createOscillator();
-    const gain = context.createGain();
-    const now = context.currentTime;
-    osc.type = type;
-    osc.frequency.setValueAtTime(frequency, now);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + seconds);
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + seconds);
-    osc.connect(gain);
-    gain.connect(master);
-    osc.start(now);
-    osc.stop(now + seconds + 0.02);
-  }
-
-  function noiseBurst(seconds, filterFrequency, volume, type) {
-    if (!context) return;
-    const source = noiseSource(seconds + 0.1);
-    const filter = context.createBiquadFilter();
-    filter.type = type || 'bandpass';
-    filter.frequency.value = filterFrequency;
-    const gain = context.createGain();
-    const now = context.currentTime;
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + seconds);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(master);
-    source.start(now);
-    source.stop(now + seconds + 0.05);
-  }
-
-  function whistle(blasts) {
-    for (let i = 0; i < blasts; i++) {
-      setTimeout(() => {
-        if (!context) return;
-        const osc = context.createOscillator();
-        const gain = context.createGain();
-        const now = context.currentTime;
-        osc.type = 'square';
-        osc.frequency.value = 2350;
-        const warble = context.createOscillator();
-        warble.frequency.value = 38;
-        const warbleGain = context.createGain();
-        warbleGain.gain.value = 260;
-        warble.connect(warbleGain);
-        warbleGain.connect(osc.frequency);
-        gain.gain.setValueAtTime(0.06, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-        osc.connect(gain);
-        gain.connect(master);
-        osc.start(now);
-        warble.start(now);
-        osc.stop(now + 0.36);
-        warble.stop(now + 0.36);
-      }, i * 380);
-    }
-  }
-
-  return {
-    unlock() {
-      ensureContext();
-    },
-    play(eventName) {
-      if (!ensureContext()) return;
-      if (eventName === 'kick') {
-        tone(120, 0.12, 'sine', 0.22, 55);
-        noiseBurst(0.08, 700, 0.05, 'lowpass');
-      } else if (eventName === 'shot') {
-        tone(95, 0.2, 'sine', 0.34, 42);
-        noiseBurst(0.16, 900, 0.09, 'lowpass');
-      } else if (eventName === 'post') {
-        tone(1180, 0.5, 'triangle', 0.16, 900);
-        tone(1760, 0.35, 'sine', 0.08, 1400);
-      } else if (eventName === 'save') {
-        noiseBurst(0.22, 500, 0.16, 'lowpass');
-        tone(160, 0.16, 'sine', 0.18, 80);
-      } else if (eventName === 'tackle') {
-        noiseBurst(0.18, 600, 0.13, 'lowpass');
-      } else if (eventName === 'missedTackle') {
-        noiseBurst(0.12, 800, 0.06, 'lowpass');
-      } else if (eventName === 'goal') {
-        noiseBurst(1.7, 1100, 0.3, 'bandpass');
-        tone(523, 0.5, 'triangle', 0.12);
-        setTimeout(() => tone(659, 0.5, 'triangle', 0.12), 140);
-        setTimeout(() => tone(784, 0.8, 'triangle', 0.14), 280);
-        whistle(1);
-      } else if (eventName === 'whistle') {
-        whistle(1);
-      } else if (eventName === 'fulltimeWhistle') {
-        whistle(3);
-        noiseBurst(1.4, 1000, 0.2, 'bandpass');
-      }
-    },
-  };
+// audio.js — synthesized WebAudio: kicks, posts, saves, crowd, waves, whistle.
+let audioCtx = null, crowdGain = null;
+function unlockAudio() {
+  if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Gentle looping sea: filtered noise swelling slowly under everything.
+    const len = audioCtx.sampleRate * 2;
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = last * 0.98 + (Math.random() * 2 - 1) * 0.02; data[i] = last * 3; }
+    const sea = audioCtx.createBufferSource(); sea.buffer = buf; sea.loop = true;
+    const seaGain = audioCtx.createGain(); seaGain.gain.value = 0.05;
+    const lfo = audioCtx.createOscillator(); lfo.frequency.value = 0.11;
+    const lfoGain = audioCtx.createGain(); lfoGain.gain.value = 0.025;
+    lfo.connect(lfoGain); lfoGain.connect(seaGain.gain);
+    sea.connect(seaGain); seaGain.connect(audioCtx.destination);
+    sea.start(); lfo.start();
+    // Crowd bed: brighter noise whose gain rises with excitement.
+    const crowd = audioCtx.createBufferSource(); crowd.buffer = buf; crowd.loop = true;
+    crowd.playbackRate.value = 2.7;
+    const band = audioCtx.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 900;
+    crowdGain = audioCtx.createGain(); crowdGain.gain.value = 0.012;
+    crowd.connect(band); band.connect(crowdGain); crowdGain.connect(audioCtx.destination);
+    crowd.start();
+  } catch (err) { audioCtx = null; }
+}
+function tone(freq, dur, type, vol, slideTo) {
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || "sine"; o.frequency.value = freq;
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+  g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+function playKick(speed) { tone(120 + speed * 0.08, 0.12, "triangle", 0.16, 55); }
+function playTackle() { tone(90, 0.16, "square", 0.08, 50); }
+function playPost() { tone(1240, 0.35, "sine", 0.14, 1180); }
+function playSave() { tone(300, 0.18, "triangle", 0.14, 160); playCrowdRise(); }
+function playWhistle(n) { for (let i = 0; i < n; i++) setTimeout(() => tone(2200, 0.22, "square", 0.05), i * 300); }
+function playCrowdRise() {
+  if (!crowdGain) return;
+  crowdGain.gain.cancelScheduledValues(audioCtx.currentTime);
+  crowdGain.gain.setValueAtTime(0.09, audioCtx.currentTime);
+  crowdGain.gain.exponentialRampToValueAtTime(0.014, audioCtx.currentTime + 1.6);
+}
+function playGoal() {
+  playCrowdRise();
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.32, "triangle", 0.13), i * 110));
+  playWhistle(1);
 }

@@ -1,99 +1,135 @@
-// Player movement on sand: acceleration, sprinting that burns stamina,
-// barefoot running animation state, and switching the controlled player.
-
-import { PITCH, TUNING, clamp } from './config.js';
-import { nearestOutfieldIndex } from './world.js';
-
-export function movePlayerToward(player, targetX, targetY, speed, dt) {
-  const dx = targetX - player.x;
-  const dy = targetY - player.y;
-  const distance = Math.hypot(dx, dy);
-  if (distance < 0.35) {
-    player.vx *= 0.6;
-    player.vy *= 0.6;
-    return true;
-  }
-  const wantedVx = (dx / distance) * speed;
-  const wantedVy = (dy / distance) * speed;
-  const blend = Math.min(1, dt * 7);
-  player.vx += (wantedVx - player.vx) * blend;
-  player.vy += (wantedVy - player.vy) * blend;
-  return false;
+// players.js — movement, stamina in the heat, switching, human actions.
+function movePlayer(p, tx, ty, speed, dt) {
+  const d = dist(p.x, p.y, tx, ty);
+  if (d < 4) { p.speedNow = lerp(p.speedNow, 0, dt * 8); p.vx = p.vy = 0; return; }
+  const step = Math.min(d, speed * dt);
+  p.vx = (tx - p.x) / d * speed;
+  p.vy = (ty - p.y) / d * speed;
+  p.x += (tx - p.x) / d * step;
+  p.y += (ty - p.y) / d * step;
+  if (Math.abs(tx - p.x) > 6) p.face = tx > p.x ? 1 : -1;
+  p.speedNow = speed;
+  p.runPhase += dt * speed * 0.055;
+  if (speed > 250 && rng() < 0.35) spawnSand(p.x, p.y + 20, 1, 40);
 }
 
-export function integratePlayers(world, dt) {
-  for (const player of world.players) {
-    if (player.stunTimer > 0) {
-      player.stunTimer -= dt;
-      player.vx *= 0.8;
-      player.vy *= 0.8;
-    }
-    player.x = clamp(player.x + player.vx * dt, 1.2, PITCH.width - 1.2);
-    player.y = clamp(player.y + player.vy * dt, 1.6, PITCH.height - 1.6);
-    const speed = Math.hypot(player.vx, player.vy);
-    if (speed > 1.2) {
-      player.facingX = player.vx / speed;
-      player.facingY = player.vy / speed;
-      player.runPhase += dt * (4 + speed * 0.55);
-    }
-    player.kickCooldown = Math.max(0, player.kickCooldown - dt);
-    player.tackleCooldown = Math.max(0, player.tackleCooldown - dt);
-    player.celebrateTimer = Math.max(0, player.celebrateTimer - dt);
-    player.diveTimer = Math.max(0, player.diveTimer - dt);
-    if (player.index !== world.activeIndex || !world.sprinting) {
-      player.stamina = clamp(player.stamina + TUNING.staminaRegenPerSecond * dt, 0, 1);
-    }
-  }
+function clampToPitch(p, margin) {
+  p.x = clamp(p.x, PITCH.x - margin, PITCH.x + PITCH.w + margin);
+  p.y = clamp(p.y, PITCH.y - 6, PITCH.y + PITCH.h + 10);
 }
 
-export function controlActivePlayer(world, input, dt) {
-  const player = world.players[world.activeIndex];
-  if (!player || player.stunTimer > 0) return;
-  let dx = 0;
-  let dy = 0;
-  if (input.keys.has('left')) dx -= 1;
-  if (input.keys.has('right')) dx += 1;
-  if (input.keys.has('up')) dy -= 1;
-  if (input.keys.has('down')) dy += 1;
-  world.sprinting = input.keys.has('sprint') && player.stamina > 0.03 && (dx !== 0 || dy !== 0);
-  if (dx === 0 && dy === 0) {
-    player.vx *= Math.pow(0.001, dt);
-    player.vy *= Math.pow(0.001, dt);
+function updateHuman(dt) {
+  const p = S.active;
+  if (!p || S.phase !== "play") return;
+  let dx = 0, dy = 0;
+  if (keys.left) dx -= 1;
+  if (keys.right) dx += 1;
+  if (keys.up) dy -= 1;
+  if (keys.down) dy += 1;
+  const sprinting = keys.sprint && p.stamina > 0.03 && (dx || dy);
+  const speed = sprinting ? TUNING.sprintSpeed : TUNING.playerSpeed;
+  if (sprinting) p.stamina = Math.max(0, p.stamina - TUNING.staminaDrain * dt);
+  else p.stamina = Math.min(1, p.stamina + TUNING.staminaRegen * dt);
+  if (dx || dy) {
+    const m = Math.hypot(dx, dy);
+    movePlayer(p, p.x + dx / m * 60, p.y + dy / m * 60, speed, dt);
+    p.face = dx !== 0 ? Math.sign(dx) : p.face;
+  } else {
+    p.speedNow = lerp(p.speedNow, 0, dt * 10);
+    p.vx = p.vy = 0;
+  }
+  clampToPitch(p, 24);
+  if (keys.switchPressed) switchActive();
+}
+
+function switchActive() {
+  // Q / auto-switch: control jumps to the outfield teammate nearest the ball.
+  const next = nearestTeammate(0, S.ball.x, S.ball.y, true);
+  if (next) S.active = next;
+}
+
+function humanPass(through) {
+  const p = S.active;
+  if (!p || S.owner !== p) return;
+  let target = null, bestScore = -1e9;
+  for (const mate of S.players) {
+    if (mate.team !== 0 || mate === p || mate.role === "keeper") continue;
+    const ahead = (mate.x - p.x) * p.face;
+    const d = dist(p.x, p.y, mate.x, mate.y);
+    const score = ahead * 1.4 - d * 0.55 + (through ? ahead * 0.8 : 0);
+    if (score > bestScore) { bestScore = score; target = mate; }
+  }
+  if (!target) return;
+  const lead = through ? 110 : 26;
+  const tx = target.x + p.face * lead + target.vx * 0.25;
+  const ty = target.y + target.vy * 0.25;
+  S.stats.passes[0]++;
+  kickBall(p, tx, ty, through ? TUNING.throughSpeed : TUNING.passSpeed, through ? 90 : 0);
+}
+
+function humanPassToPoint(x, y) {
+  const p = S.active;
+  if (!p || S.owner !== p) return;
+  S.stats.passes[0]++;
+  kickBall(p, x, y, TUNING.passSpeed + dist(p.x, p.y, x, y) * 0.35, 0);
+}
+
+function humanShoot(charge) {
+  const p = S.active;
+  if (!p) return;
+  // Bicycle kick: shoot while a loose airborne ball drops near you.
+  if (S.owner !== p && !S.owner && S.ball.z > 26 && dist(p.x, p.y, S.ball.x, S.ball.y) < 74) {
+    p.bicycle = 0.7;
+    p.face = 1;
+    S.stats.shots[0]++;
+    const gy = goalCenterY() + (keys.up ? -52 : keys.down ? 52 : rand(-30, 30));
+    kickBall(p, attackGoalX(0) + 30, gy, TUNING.shotSpeed * 0.96, 430);
+    S.ball.x = p.x + 16; S.ball.y = p.y - 6; S.ball.z = 54;
+    spawnSand(p.x, p.y + 18, 18, 130);
+    S.banner = "BICYCLE KICK!"; S.bannerSub = "overhead on the sand";
+    setTimeoutBanner(1.2);
+    playCrowdRise();
     return;
   }
-  const length = Math.hypot(dx, dy);
-  const speed = world.sprinting ? TUNING.playerSprintSpeed : TUNING.playerWalkSpeed;
-  if (world.sprinting) {
-    player.stamina = clamp(player.stamina - TUNING.staminaDrainPerSecond * dt, 0, 1);
-  }
-  const blend = Math.min(1, dt * 9);
-  player.vx += ((dx / length) * speed - player.vx) * blend;
-  player.vy += ((dy / length) * speed - player.vy) * blend;
+  if (S.owner !== p) return;
+  S.stats.shots[0]++;
+  const aimY = goalCenterY() + (keys.up ? -56 : keys.down ? 56 : (p.y < goalCenterY() ? 40 : -40));
+  const power = TUNING.shotSpeed * (0.78 + charge * 0.45);
+  const lift = 120 + charge * 460;    // held shot rises — and swerves in the gust
+  kickBall(p, attackGoalX(0) + 26, aimY, power, lift);
+  playCrowdRise();
 }
 
-export function refreshActivePlayer(world) {
-  const owner = world.ball.ownerIndex >= 0 ? world.players[world.ball.ownerIndex] : null;
-  if (owner && owner.team === 0) {
-    world.activeIndex = owner.index;
-    return;
+function humanPress() {
+  const p = S.active;
+  if (!p || S.phase !== "play") return;
+  if (S.owner && S.owner.team === 1) {
+    const carrier = S.owner;
+    if (dist(p.x, p.y, carrier.x, carrier.y) < TUNING.tackleRange + 14) {
+      // Shoulder-to-shoulder on sand: carrier stumbles, ball squirts loose.
+      carrier.stumble = 0.85;
+      S.owner = null;
+      S.ball.vx = p.face * 260 + rand(-60, 60);
+      S.ball.vy = rand(-190, 190);
+      S.ball.loose = 0.28;
+      spawnSand(carrier.x, carrier.y + 16, 14, 110);
+      playTackle();
+      return;
+    }
   }
-  const current = world.players[world.activeIndex];
-  const nearest = nearestOutfieldIndex(world, 0);
-  if (!current || current.team !== 0 || current.role === 'keeper') {
-    world.activeIndex = nearest;
-    return;
-  }
-  // Only hand control over when another Sunset player is clearly closer,
-  // so control never flickers between two nearby defenders.
-  const currentDistance = Math.hypot(current.x - world.ball.x, current.y - world.ball.y);
-  const nearestPlayer = world.players[nearest];
-  const nearestDistance = Math.hypot(nearestPlayer.x - world.ball.x, nearestPlayer.y - world.ball.y);
-  if (nearestDistance < currentDistance - 7) world.activeIndex = nearest;
+  // Otherwise press = sprint burst toward the ball carrier.
+  p.stamina = Math.max(0, p.stamina - 0.06);
+  movePlayer(p, S.ball.x, S.ball.y, TUNING.sprintSpeed, 1 / 30);
 }
 
-export function cycleActivePlayer(world) {
-  const outfield = world.players.filter((p) => p.team === 0 && p.role !== 'keeper');
-  const position = outfield.findIndex((p) => p.index === world.activeIndex);
-  const next = outfield[(position + 1) % outfield.length];
-  if (next) world.activeIndex = next.index;
+function updatePlayerTimers(dt) {
+  for (const p of S.players) {
+    p.cooldown = Math.max(0, p.cooldown - dt);
+    p.dive = Math.max(0, p.dive - dt);
+    p.kickAnim = Math.max(0, p.kickAnim - dt);
+    p.bicycle = Math.max(0, p.bicycle - dt);
+    p.stumble = Math.max(0, p.stumble - dt);
+    if (S.phase !== "goal") p.celebrate = Math.max(0, p.celebrate - dt);
+    if (p !== S.active) p.stamina = Math.min(1, p.stamina + TUNING.staminaRegen * 0.6 * dt);
+  }
 }

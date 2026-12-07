@@ -1,161 +1,116 @@
-// Ball physics on sand: passes that glide and die in the sand, shots that
-// rise into the sea breeze, post rebounds, and possession pickups.
-
-import { PITCH, TEAMS, TUNING, clamp } from './config.js';
-import { spawnSandBurst } from './world.js';
-
-export function kickBall(world, player, directionX, directionY, speed, lift) {
-  const ball = world.ball;
-  const length = Math.hypot(directionX, directionY) || 1;
-  ball.ownerIndex = -1;
-  ball.intendedReceiverIndex = -1;
-  ball.vx = (directionX / length) * speed;
-  ball.vy = (directionY / length) * speed;
-  ball.vz = lift;
-  ball.z = Math.max(ball.z, lift > 0 ? 0.25 : 0);
-  ball.lastTouchTeam = player.team;
-  player.kickCooldown = 0.35;
-  world.events.push(lift > 3 ? 'shot' : 'kick');
-  spawnSandBurst(world, player.x, player.y, lift > 3 ? 16 : 7, '#f3d9a4');
+// ball.js — ball physics: sand friction, rising shots, sea-wind swerve, posts.
+function kickBall(from, tx, ty, speed, lift) {
+  const d = Math.max(1, dist(from.x, from.y, tx, ty));
+  S.ball.x = from.x + (tx - from.x) / d * 20;
+  S.ball.y = from.y + (ty - from.y) / d * 12;
+  S.ball.vx = (tx - from.x) / d * speed;
+  S.ball.vy = (ty - from.y) / d * speed;
+  S.ball.vz = lift || 0;
+  S.ball.z = Math.max(S.ball.z, 2);
+  S.ball.loose = 0.22;             // brief grace so the kicker does not re-collect
+  S.owner = null;
+  from.kickAnim = 0.32;
+  spawnSand(from.x, from.y + 14, 7, 70);
+  playKick(speed);
 }
 
-export function passBallTo(world, player, targetX, targetY, chargeAmount, receiverIndex) {
-  const dx = targetX - world.ball.x;
-  const dy = targetY - world.ball.y;
-  const distance = Math.hypot(dx, dy);
-  // Sand kills a rolling ball fast, so a good pass is struck firmly enough
-  // to travel the whole way and arrive at the receiver's feet.
-  const speed = clamp(15 + distance * 0.95 + chargeAmount * 13, 20, 52);
-  const lift = distance > 26 && chargeAmount > 0.45 ? 4.5 : 0;
-  kickBall(world, player, dx, dy, speed, lift);
-  world.ball.intendedReceiverIndex = receiverIndex;
-  world.passTarget = { x: targetX, y: targetY, timer: 0.9 };
-}
-
-export function shootAtGoal(world, player, chargeAmount, aimOffsetY) {
-  const direction = TEAMS[player.team].attackDirection;
-  const goalX = direction > 0 ? PITCH.width + 2 : -2;
-  const goalY = PITCH.height / 2 + aimOffsetY;
-  const speed = TUNING.shotBaseSpeed + chargeAmount * 24;
-  const lift = 2.2 + chargeAmount * 7.5;
-  kickBall(world, player, goalX - world.ball.x, goalY - world.ball.y, speed, lift);
-}
-
-export function updateBallPhysics(world, dt) {
-  const ball = world.ball;
-  if (ball.ownerIndex >= 0) {
-    const owner = world.players[ball.ownerIndex];
-    const lead = 1.55;
-    ball.x = owner.x + owner.facingX * lead;
-    ball.y = owner.y + owner.facingY * lead;
-    ball.z = 0;
-    ball.vx = owner.vx;
-    ball.vy = owner.vy;
-    ball.spin += Math.hypot(owner.vx, owner.vy) * dt * 0.7;
-    ball.trail.length = 0;
+function updateBall(dt) {
+  const b = S.ball;
+  if (S.owner) {
+    // Dribbled ball sits in front of the carrier's feet, nudged as they run.
+    const o = S.owner;
+    const lead = 22 + Math.min(16, o.speedNow * 0.05);
+    b.x = lerp(b.x, o.x + o.face * lead, Math.min(1, dt * 14));
+    b.y = lerp(b.y, o.y + 16, Math.min(1, dt * 14));
+    b.z = 0; b.vx = o.vx; b.vy = o.vy; b.vz = 0;
+    b.spin += o.speedNow * dt * 0.05 * o.face;
+    pushTrail(b);
     return;
   }
-
-  if (ball.z > 0.4) {
-    ball.vx += world.wind.x * dt * 1.7;
-    ball.vy += world.wind.y * dt * 1.7;
+  b.loose = Math.max(0, b.loose - dt);
+  // Sea wind bends airborne balls — the gust you read on the meter and flags.
+  if (b.z > 6) {
+    b.vx += S.wind.x * TUNING.windMax * S.wind.gust * dt;
+    b.vy += S.wind.y * TUNING.windMax * S.wind.gust * dt;
   }
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
-  ball.z += ball.vz * dt;
-  if (ball.z > 0 || ball.vz !== 0) {
-    ball.vz -= TUNING.ballGravity * dt;
-    if (ball.z <= 0) {
-      ball.z = 0;
-      ball.vz = Math.abs(ball.vz) > 5 ? Math.abs(ball.vz) * 0.32 : 0;
-      spawnSandBurst(world, ball.x, ball.y, 6, '#f3d9a4');
-    }
-  } else {
-    const speed = Math.hypot(ball.vx, ball.vy);
-    if (speed > 0) {
-      const slowed = Math.max(0, speed - TUNING.sandBallDeceleration * dt);
-      ball.vx = (ball.vx / speed) * slowed;
-      ball.vy = (ball.vy / speed) * slowed;
-    }
+  b.x += b.vx * dt;
+  b.y += b.vy * dt;
+  if (b.z > 0 || b.vz > 0) {
+    b.z += b.vz * dt;
+    b.vz -= TUNING.gravity * dt;
+    if (b.z <= 0) { b.z = 0; b.vz = 0; spawnSand(b.x, b.y + 8, 5, 50); }
   }
-  ball.spin += Math.hypot(ball.vx, ball.vy) * dt * 0.45;
-
-  ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
-  if (ball.trail.length > 9) ball.trail.shift();
-  if (Math.hypot(ball.vx, ball.vy) < 6) ball.trail.length = 0;
-
-  bounceOffPosts(world);
-  tryPossessionPickup(world);
+  const grip = Math.exp(-TUNING.sandFriction * dt * (b.z > 4 ? 0.25 : 1));
+  b.vx *= grip; b.vy *= grip;
+  b.spin += Math.hypot(b.vx, b.vy) * dt * 0.045;
+  pushTrail(b);
+  bounceOffPosts(b);
+  collectLooseBall(b);
 }
 
-function bounceOffPosts(world) {
-  const ball = world.ball;
-  const postYs = [PITCH.height / 2 - PITCH.goalHalfWidth, PITCH.height / 2 + PITCH.goalHalfWidth];
-  for (const goalX of [0, PITCH.width]) {
-    for (const postY of postYs) {
-      const dx = ball.x - goalX;
-      const dy = ball.y - postY;
-      if (Math.hypot(dx, dy) < 0.85 && ball.z < PITCH.goalHeight) {
-        ball.vx = -ball.vx * 0.62;
-        ball.vy = ball.vy * 0.62 + (dy >= 0 ? 3 : -3);
-        ball.x = goalX + (goalX === 0 ? 0.9 : -0.9);
-        world.events.push('post');
-        spawnSandBurst(world, ball.x, ball.y, 8, '#ffffff');
-      }
-    }
-    // Crossbar: a rising shot that clips the bamboo bar drops back into play.
-    const nearGoalLine = Math.abs(ball.x - goalX) < 0.7;
-    const betweenPosts = Math.abs(ball.y - PITCH.height / 2) < PITCH.goalHalfWidth;
-    if (nearGoalLine && betweenPosts && ball.z >= PITCH.goalHeight && ball.z < PITCH.goalHeight + 0.8 && ball.vz < 2) {
-      ball.vx = -ball.vx * 0.45;
-      ball.vz = -2;
-      world.events.push('post');
-    }
-  }
+function pushTrail(b) {
+  S.trail.push({ x: b.x, y: b.y - b.z, life: 0.28 });
+  if (S.trail.length > 26) S.trail.shift();
+  for (const t of S.trail) t.life -= 1 / 60;
+  S.trail = S.trail.filter(t => t.life > 0);
 }
 
-function tryPossessionPickup(world) {
-  const ball = world.ball;
-  if (ball.z > 2.1) return;
-  const ballSpeed = Math.hypot(ball.vx, ball.vy);
-  let best = null;
-  let bestDistance = TUNING.possessionRange;
-  for (const player of world.players) {
-    if (player.kickCooldown > 0 || player.stunTimer > 0) continue;
-    const distance = Math.hypot(player.x - ball.x, player.y - ball.y);
-    const reach = player.role === 'keeper' ? TUNING.possessionRange + 0.9 : TUNING.possessionRange;
-    if (distance < Math.min(bestDistance, reach) || (distance < reach && best === null)) {
-      if (distance < bestDistance || best === null) {
-        best = player;
-        bestDistance = distance;
+function bounceOffPosts(b) {
+  // Posts are the goal-mouth ends; a ball clipping one pings back into play.
+  for (const gx of [PITCH.x, PITCH.x + PITCH.w]) {
+    for (const py of [goalCenterY() - GOAL_H / 2, goalCenterY() + GOAL_H / 2]) {
+      if (dist(b.x, b.y, gx, py) < 13 && b.z < 46) {
+        b.vx = -b.vx * 0.72;
+        b.vy += (b.y < py ? -1 : 1) * 90;
+        b.x += (gx === PITCH.x ? 14 : -14);
+        playPost();
+        spawnSand(b.x, b.y, 6, 60);
       }
     }
   }
-  if (!best) return;
-  if (best.role === 'keeper' && ballSpeed > 34) {
-    // A firm shot is parried away into the sand instead of being caught.
-    best.diveTimer = 0.55;
-    ball.vx = -ball.vx * 0.34 + world.rng.range(-4, 4);
-    ball.vy = ball.vy * 0.3 + (ball.y < PITCH.height / 2 ? -11 : 11);
-    ball.vz = 3.2;
-    ball.z = 0.4;
-    ball.lastTouchTeam = best.team;
-    best.kickCooldown = 0.5;
-    world.events.push('save');
-    spawnSandBurst(world, best.x, best.y, 18, '#f3d9a4');
-    return;
+}
+
+function collectLooseBall(b) {
+  if (b.loose > 0 || S.phase !== "play") return;
+  const speed = Math.hypot(b.vx, b.vy);
+  for (const p of S.players) {
+    if (p.stumble > 0) continue;
+    const reach = p.role === "keeper" ? TUNING.keeperReach : 30;
+    if (dist(p.x, p.y + 12, b.x, b.y) < reach && b.z < (p.role === "keeper" ? 78 : 34)) {
+      if (p.role === "keeper" && speed > 330) return keeperSave(p, b);
+      if (speed > 620 && p.role !== "keeper") continue; // too hot to control
+      S.owner = p;
+      b.vx = b.vy = b.vz = 0; b.z = 0;
+      if (p.team === 0 && p.role !== "keeper") S.active = p;
+      if (p.role === "keeper") keeperDistribute(p);
+      return;
+    }
   }
-  if (ballSpeed > 40 && best.index !== ball.intendedReceiverIndex) {
-    // Too hot to control: the ball spills loose off the player's shin.
-    ball.vx *= 0.32;
-    ball.vy *= 0.32;
-    ball.lastTouchTeam = best.team;
-    best.kickCooldown = 0.4;
-    return;
-  }
-  ball.ownerIndex = best.index;
-  ball.lastTouchTeam = best.team;
-  ball.intendedReceiverIndex = -1;
-  world.passTarget = null;
-  if (best.role === 'keeper') best.diveTimer = Math.max(best.diveTimer, 0.3);
+}
+
+function keeperSave(keeper, b) {
+  // Diving save: keeper launches sideways, parries the ball wide into the sand.
+  keeper.dive = 0.65;
+  keeper.diveDir = b.y < keeper.y ? -1 : 1;
+  S.stats.saves[keeper.team]++;
+  const away = keeper.team === 0 ? 1 : -1;
+  b.vx = away * rand(240, 360);
+  b.vy = keeper.diveDir * rand(260, 420);
+  b.vz = 260; b.z = Math.max(b.z, 18);
+  b.loose = 0.3;
+  spawnSand(keeper.x, keeper.y + 16, 16, 120);
+  playSave();
+  S.banner = "SAVED!"; S.bannerSub = "diving keeper keeps it out"; S.phaseT = Math.max(S.phaseT, 0);
+  setTimeoutBanner(1.1);
+}
+
+let bannerTimer = 0;
+function setTimeoutBanner(seconds) { bannerTimer = seconds; }
+function tickBanner(dt) {
+  if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0 && S.phase === "play") S.banner = ""; }
+}
+
+function keeperDistribute(keeper) {
+  // Keeper rolls it out to a back after a beat — play keeps flowing.
+  keeper.cooldown = 0.9;
 }

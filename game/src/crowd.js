@@ -1,109 +1,63 @@
-// The beach crowd: holidaymakers on striped towels under umbrellas along
-// the near touchline, who leap and wave when a goal goes in.
-
-const TOWEL_COLOURS = ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#f78c6b', '#9b5de5'];
-const UMBRELLA_COLOURS = ['#ff5964', '#ffe74c', '#35a7ff', '#ff9f1c', '#2ec4b6'];
-
-export function createBeachCrowd() {
-  const people = [];
-  let seed = 1234567;
-  const next = () => {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    return seed / 2147483648;
-  };
-  for (let i = 0; i < 46; i++) {
-    people.push({
-      x: 26 + i * 27 + next() * 12,
-      row: i % 2,
-      towel: TOWEL_COLOURS[i % TOWEL_COLOURS.length],
-      shirt: TOWEL_COLOURS[(i * 3 + 1) % TOWEL_COLOURS.length],
-      skin: ['#f2c79b', '#d99a63', '#a96b3f', '#7c4a2d'][i % 4],
-      phase: next() * Math.PI * 2,
-      umbrella: i % 5 === 0 ? UMBRELLA_COLOURS[(i / 5) % UMBRELLA_COLOURS.length] : '',
-    });
-  }
-  return people;
-}
-
-export function drawBeachCrowd(ctx, crowd, time, excitement) {
-  for (const person of crowd) {
-    const baseY = person.row === 0 ? 652 : 690;
-    const bounce = Math.abs(Math.sin(time * (2.2 + excitement * 5) + person.phase)) *
-      (1.5 + excitement * 13);
-    // Striped towel.
-    ctx.fillStyle = person.towel;
-    roundRect(ctx, person.x - 13, baseY + 8, 27, 17, 3);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.fillRect(person.x - 13, baseY + 13, 27, 3);
-    ctx.fillRect(person.x - 13, baseY + 20, 27, 3);
-    // Body and head, arms up when excited.
-    const bodyY = baseY - bounce;
-    ctx.strokeStyle = person.skin;
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    if (excitement > 0.45) {
-      ctx.moveTo(person.x - 4, bodyY + 2);
-      ctx.lineTo(person.x - 11, bodyY - 10);
-      ctx.moveTo(person.x + 4, bodyY + 2);
-      ctx.lineTo(person.x + 11, bodyY - 10);
-    } else {
-      ctx.moveTo(person.x - 4, bodyY + 2);
-      ctx.lineTo(person.x - 9, bodyY + 9);
-      ctx.moveTo(person.x + 4, bodyY + 2);
-      ctx.lineTo(person.x + 9, bodyY + 9);
+// crowd.js — beach crowd on towels with flags; they leap when a goal goes in.
+const CROWD = [];
+let crowdExcitement = 0;
+function buildCrowd() {
+  const r = makeRng(777);
+  const towelCols = ["#ff6b81", "#00b8a9", "#ffd32a", "#8b3dff", "#ff9f43", "#54a0ff"];
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 26; i++) {
+      CROWD.push({
+        x: 34 + i * 48 + r() * 14, y: 638 + row * 28,
+        towel: towelCols[Math.floor(r() * towelCols.length)],
+        skin: SKIN[Math.floor(r() * SKIN.length)],
+        shirt: towelCols[Math.floor(r() * towelCols.length)],
+        phase: r() * 6.28, flag: r() < 0.3, flagTeam: r() < 0.55 ? 0 : 1
+      });
     }
-    ctx.stroke();
-    ctx.fillStyle = person.shirt;
-    roundRect(ctx, person.x - 6, bodyY - 2, 12, 13, 4);
-    ctx.fill();
-    ctx.fillStyle = person.skin;
-    ctx.beginPath();
-    ctx.arc(person.x, bodyY - 8, 5.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(30,20,14,0.9)';
-    ctx.beginPath();
-    ctx.arc(person.x, bodyY - 10.5, 5.2, Math.PI, Math.PI * 2);
-    ctx.fill();
-    if (person.umbrella) drawUmbrella(ctx, person.x + 17, baseY + 16, person.umbrella);
   }
 }
+function crowdExcite(seconds) { crowdExcitement = Math.max(crowdExcitement, seconds); }
+function updateCrowd(dt) { crowdExcitement = Math.max(0, crowdExcitement - dt); }
 
-function drawUmbrella(ctx, x, y, colour) {
-  ctx.strokeStyle = '#8a5a2b';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + 3, y - 34);
-  ctx.stroke();
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.moveTo(x - 24, y - 32);
-  ctx.quadraticCurveTo(x + 3, y - 56, x + 30, y - 32);
-  ctx.quadraticCurveTo(x + 16, y - 38, x + 3, y - 32);
-  ctx.quadraticCurveTo(x - 10, y - 38, x - 24, y - 32);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.beginPath();
-  ctx.moveTo(x + 3, y - 50);
-  ctx.lineTo(x + 14, y - 34);
-  ctx.lineTo(x - 8, y - 34);
-  ctx.closePath();
-  ctx.fill();
+function drawCrowd(ctx) {
+  const jump = crowdExcitement > 0 ? 1 : 0.25;
+  for (const c of CROWD) {
+    const bob = Math.abs(Math.sin(S.time * (crowdExcitement > 0 ? 9 : 2.2) + c.phase)) * 7 * jump;
+    // Striped beach towel.
+    ctx.fillStyle = c.towel;
+    roundRect(ctx, c.x - 17, c.y + 8, 34, 15, 4); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.fillRect(c.x - 17, c.y + 13, 34, 3);
+    // Body, head, waving arms.
+    ctx.fillStyle = c.shirt;
+    roundRect(ctx, c.x - 7, c.y - 6 - bob, 14, 16, 5); ctx.fill();
+    ctx.fillStyle = c.skin;
+    ctx.beginPath(); ctx.arc(c.x, c.y - 13 - bob, 6.5, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = c.skin; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+    const wave = Math.sin(S.time * 7 + c.phase) * 4;
+    ctx.beginPath();
+    ctx.moveTo(c.x - 6, c.y - 2 - bob); ctx.lineTo(c.x - 12, c.y - 13 - bob + wave);
+    ctx.moveTo(c.x + 6, c.y - 2 - bob); ctx.lineTo(c.x + 12, c.y - 13 - bob - wave);
+    ctx.stroke();
+    if (c.flag) {
+      // Little team flag fluttering in the sea breeze.
+      const fx = c.x + 14, fy = c.y - 34 - bob;
+      ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(fx, c.y + 10); ctx.lineTo(fx, fy); ctx.stroke();
+      const flutter = Math.sin(S.time * 10 + c.phase) * 3 + S.wind.x * 5;
+      ctx.fillStyle = TEAMS[c.flagTeam].kit;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy); ctx.lineTo(fx + 17 + flutter, fy + 4); ctx.lineTo(fx, fy + 10);
+      ctx.closePath(); ctx.fill();
+    }
+  }
 }
-
-function roundRect(ctx, x, y, width, height, radius) {
+function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + width - radius, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-  ctx.lineTo(x + width, y + height - radius);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  ctx.lineTo(x + radius, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
