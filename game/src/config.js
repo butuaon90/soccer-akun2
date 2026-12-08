@@ -1,45 +1,33 @@
-// config.js — pitch geometry, kit colours, match tuning for Sunset Shores 7v7.
-const VIEW_W = 1280;
-const VIEW_H = 720;
-
-// The whole sand pitch fits one screen: both goals, both teams, always visible.
-const PITCH = { x: 86, y: 168, w: 1108, h: 452 };
-const GOAL_H = 150;          // goal mouth height on screen (big, readable)
-const GOAL_DEPTH = 46;
-const MATCH_SECONDS = 150;   // real seconds for a full 90-minute match clock
-const TEAM_SIZE = 7;         // 7v7: keeper + 2 backs + 2 mids + 2 forwards
-
-const TEAMS = [
-  { name: "SUNSET", short: "SUN", kit: "#00b8a9", kitDark: "#007f74", trim: "#fff7e0",
-    shorts: "#ffffff", keeper: "#8b3dff", attacksRight: true },
-  { name: "CORAL", short: "COR", kit: "#ff4757", kitDark: "#c81e3a", trim: "#ffe9ec",
-    shorts: "#14213d", keeper: "#ffd32a", attacksRight: false }
+// Sunset Shores 9v9 — shared constants: pitch geometry, kits, formations, tuning.
+export const VIEW = { width: 1280, height: 720 };
+export const PITCH = { x: 118, y: 168, w: 1044, h: 452 };
+export const GOAL = { depth: 34, mouth: 118 };
+export const TEAMS = [
+  { name: "SHOREBREAK", short: "SHO", kit: "#0e7c86", kitDark: "#0a5a63", trim: "#ffffff", shorts: "#f4fbff", socks: "#0e7c86", keeper: "#ffd23f" },
+  { name: "CORAL COVE", short: "COR", kit: "#e63946", kitDark: "#b51f2d", trim: "#ffe8d6", shorts: "#2b2d42", socks: "#e63946", keeper: "#7b2ff7" },
 ];
-
-// Formation homes as fractions of the pitch for the team attacking right.
-// The other team mirrors x. Roles drive AI behaviour and cover readability.
-const FORMATION = [
-  { role: "keeper",  num: 1,  fx: 0.035, fy: 0.50 },
-  { role: "back",    num: 4,  fx: 0.20,  fy: 0.26 },
-  { role: "back",    num: 5,  fx: 0.20,  fy: 0.74 },
-  { role: "mid",     num: 8,  fx: 0.40,  fy: 0.34 },
-  { role: "mid",     num: 10, fx: 0.44,  fy: 0.66 },
-  { role: "forward", num: 9,  fx: 0.62,  fy: 0.42 },
-  { role: "forward", num: 11, fx: 0.66,  fy: 0.64 }
+export const FORMATION_9V9 = [
+  { role: "GK", fx: 0.035, fy: 0.50, number: 1 },
+  { role: "LB", fx: 0.16, fy: 0.16, number: 3 },
+  { role: "CB", fx: 0.13, fy: 0.42, number: 4 },
+  { role: "CB", fx: 0.13, fy: 0.62, number: 5 },
+  { role: "RB", fx: 0.16, fy: 0.86, number: 2 },
+  { role: "CM", fx: 0.34, fy: 0.34, number: 8 },
+  { role: "CM", fx: 0.34, fy: 0.68, number: 6 },
+  { role: "LW", fx: 0.52, fy: 0.18, number: 11 },
+  { role: "ST", fx: 0.56, fy: 0.50, number: 9 },
 ];
-
-const TUNING = {
-  playerSpeed: 215,        // px/s jogging on sand
-  sprintSpeed: 320,
-  aiSpeed: 198,
-  sandFriction: 1.55,      // ball decel factor: passes travel, then grip in sand
-  passSpeed: 560,
-  throughSpeed: 640,
-  shotSpeed: 880,
-  gravity: 1500,           // ball height (z) gravity for rising shots
-  windMax: 150,            // px/s sideways push on airborne balls at full gust
-  staminaDrain: 0.30,      // per second of sprinting in the heat
-  staminaRegen: 0.16,
-  tackleRange: 46,
-  keeperReach: 74
+export const TUNING = {
+  playerSpeed: 238, sprintSpeed: 322, aiSpeed: 218, keeperSpeed: 260,
+  ballFriction: 0.55, passSpeed: 520, throughSpeed: 600, shotSpeed: 860,
+  matchSeconds: 150, gravity: 980, tackleRange: 30, controlRange: 26,
+  bicycleLiftBonus: 1.25, gustSwerve: 2.1, pressRange: 74,
 };
+// Bench numbers shown in each dugout; substitutes warm up and react to goals.
+export const BENCH_NUMBERS = [12, 13, 14, 15];
+export function pitchPoint(fx, fy) {
+  return { x: PITCH.x + fx * PITCH.w, y: PITCH.y + fy * PITCH.h };
+}
+export function clamp(value, lo, hi) { return Math.max(lo, Math.min(hi, value)); }
+export function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+export function lerp(a, b, t) { return a + (b - a) * t; }

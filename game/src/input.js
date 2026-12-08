@@ -1,53 +1,36 @@
-// input.js — keyboard and mouse: move, pass, through ball, charged rising shot.
-const keys = { left: false, right: false, up: false, down: false, sprint: false,
-               switchPressed: false };
-let shotCharge = 0, chargingShot = false, passCharge = 0, chargingPass = false;
-const mouse = { x: 640, y: 360, down: false };
-
-function bindInput(canvas) {
-  const keyMap = {
-    KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
-    KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down",
-    ShiftLeft: "sprint", ShiftRight: "sprint"
-  };
-  window.addEventListener("keydown", e => {
-    unlockAudio();
-    if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
-    if (e.repeat) return;
-    if (e.code === "KeyQ") keys.switchPressed = true;
-    if (e.code === "KeyJ") { chargingPass = true; passCharge = 0; }
-    if (e.code === "KeyU") humanPass(true);                 // through ball
-    if (e.code === "KeyK") { chargingShot = true; shotCharge = 0; }
-    if (e.code === "Space") { humanPress(); e.preventDefault(); }
-    if (e.code === "KeyR" && S.phase === "fulltime") newMatch();
-    if (e.code === "Enter" && S.phase === "fulltime") newMatch();
+// Keyboard + mouse input: WASD/arrows move, J pass, K through, Space/L shoot, Shift sprint.
+export const keys = new Set();
+export const mouse = { x: 640, y: 360, down: false, clicked: false };
+const pressedOnce = new Set();
+export function installInput(canvas) {
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+    if (!keys.has(key)) pressedOnce.add(key);
+    keys.add(key);
   });
-  window.addEventListener("keyup", e => {
-    if (keyMap[e.code]) keys[keyMap[e.code]] = false;
-    if (e.code === "KeyJ" && chargingPass) { chargingPass = false; humanPass(passCharge > 0.55); }
-    if (e.code === "KeyK" && chargingShot) { chargingShot = false; humanShoot(shotCharge); }
+  window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
+  canvas.addEventListener("mousemove", (event) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = (event.clientX - rect.left) * (canvas.width / rect.width);
+    mouse.y = (event.clientY - rect.top) * (canvas.height / rect.height);
   });
-  canvas.addEventListener("mousemove", e => {
-    const r = canvas.getBoundingClientRect();
-    mouse.x = (e.clientX - r.left) / r.width * VIEW_W;
-    mouse.y = (e.clientY - r.top) / r.height * VIEW_H;
-  });
-  canvas.addEventListener("mousedown", e => {
-    unlockAudio();
-    mouse.down = true;
-    if (S.phase === "fulltime") { newMatch(); return; }
-    if (e.button === 0) humanPassToPoint(mouse.x, mouse.y);  // click: pass to the sand there
-    if (e.button === 2) { chargingShot = true; shotCharge = 0; }
-  });
-  canvas.addEventListener("mouseup", e => {
-    mouse.down = false;
-    if (e.button === 2 && chargingShot) { chargingShot = false; humanShoot(shotCharge); }
-  });
-  canvas.addEventListener("contextmenu", e => e.preventDefault());
+  canvas.addEventListener("mousedown", () => { mouse.down = true; mouse.clicked = true; });
+  window.addEventListener("mouseup", () => { mouse.down = false; });
 }
-
-function updateCharges(dt) {
-  if (chargingShot) shotCharge = Math.min(1, shotCharge + dt * 1.5);
-  if (chargingPass) passCharge = Math.min(1, passCharge + dt * 1.8);
-  keys.switchPressed = false;
+export function moveVector() {
+  let x = 0, y = 0;
+  if (keys.has("a") || keys.has("arrowleft")) x -= 1;
+  if (keys.has("d") || keys.has("arrowright")) x += 1;
+  if (keys.has("w") || keys.has("arrowup")) y -= 1;
+  if (keys.has("s") || keys.has("arrowdown")) y += 1;
+  const len = Math.hypot(x, y) || 1;
+  return { x: x / len, y: y / len, active: x !== 0 || y !== 0 };
 }
+export function sprintHeld() { return keys.has("shift"); }
+export function shootHeld() { return keys.has(" ") || keys.has("l") || keys.has("c"); }
+export function consumePress(key) {
+  if (pressedOnce.has(key)) { pressedOnce.delete(key); return true; }
+  return false;
+}
+export function endFrameInput() { pressedOnce.clear(); mouse.clicked = false; }

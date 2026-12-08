@@ -1,135 +1,134 @@
-// players.js — movement, stamina in the heat, switching, human actions.
-function movePlayer(p, tx, ty, speed, dt) {
-  const d = dist(p.x, p.y, tx, ty);
-  if (d < 4) { p.speedNow = lerp(p.speedNow, 0, dt * 8); p.vx = p.vy = 0; return; }
-  const step = Math.min(d, speed * dt);
-  p.vx = (tx - p.x) / d * speed;
-  p.vy = (ty - p.y) / d * speed;
-  p.x += (tx - p.x) / d * step;
-  p.y += (ty - p.y) / d * step;
-  if (Math.abs(tx - p.x) > 6) p.face = tx > p.x ? 1 : -1;
-  p.speedNow = speed;
-  p.runPhase += dt * speed * 0.055;
-  if (speed > 250 && rng() < 0.35) spawnSand(p.x, p.y + 20, 1, 40);
+// Articulated 3/4 beach footballers: head, numbered torso, swinging arms and legs,
+// long golden-hour shadows, diving keeper and bicycle-kick poses.
+import { TEAMS, clamp } from "./config.js";
+
+const SKIN = ["#f2c29b", "#d99e6a", "#a96b3f", "#7c4a2d", "#f7d3ae"];
+const HAIR = ["#2b2118", "#14100c", "#5a3a1a", "#0f0f12", "#8a5a2b"];
+
+export function playerScale(player) {
+  return 0.82 + clamp((player.y - 168) / 452, 0, 1) * 0.42;
 }
 
-function clampToPitch(p, margin) {
-  p.x = clamp(p.x, PITCH.x - margin, PITCH.x + PITCH.w + margin);
-  p.y = clamp(p.y, PITCH.y - 6, PITCH.y + PITCH.h + 10);
+function limb(ctx, x1, y1, x2, y2, x3, y3, width, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
 }
 
-function updateHuman(dt) {
-  const p = S.active;
-  if (!p || S.phase !== "play") return;
-  let dx = 0, dy = 0;
-  if (keys.left) dx -= 1;
-  if (keys.right) dx += 1;
-  if (keys.up) dy -= 1;
-  if (keys.down) dy += 1;
-  const sprinting = keys.sprint && p.stamina > 0.03 && (dx || dy);
-  const speed = sprinting ? TUNING.sprintSpeed : TUNING.playerSpeed;
-  if (sprinting) p.stamina = Math.max(0, p.stamina - TUNING.staminaDrain * dt);
-  else p.stamina = Math.min(1, p.stamina + TUNING.staminaRegen * dt);
-  if (dx || dy) {
-    const m = Math.hypot(dx, dy);
-    movePlayer(p, p.x + dx / m * 60, p.y + dy / m * 60, speed, dt);
-    p.face = dx !== 0 ? Math.sign(dx) : p.face;
-  } else {
-    p.speedNow = lerp(p.speedNow, 0, dt * 10);
-    p.vx = p.vy = 0;
+export function drawPlayer(ctx, player, time) {
+  const team = TEAMS[player.team];
+  const s = playerScale(player) * (player.keeper ? 1.06 : 1) * (player.renderScale || 1);
+  const run = player.speedNow > 12 ? Math.sin(time * 13 + player.phase) : Math.sin(time * 2 + player.phase) * 0.12;
+  const facing = player.facing >= 0 ? 1 : -1;
+  const bob = Math.abs(Math.sin(time * 13 + player.phase)) * (player.speedNow > 12 ? 3 : 0.6);
+  const x = player.x, groundY = player.y;
+  // long sunset shadow stretching away from the low sun
+  ctx.fillStyle = "rgba(90,40,60,0.30)";
+  ctx.beginPath();
+  ctx.ellipse(x + 26 * s, groundY + 4 * s, 34 * s, 7 * s, -0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  // bicycle kick: body launched off the sand, head low, boots scissoring up to the ball
+  const liftOff = player.pose === "bicycle" ? 38 * s : 0;
+  ctx.translate(x, groundY - bob * s - liftOff);
+  if (player.pose === "dive") ctx.rotate(facing * -1.25);
+  if (player.pose === "bicycle") ctx.rotate(facing * -2.42);
+  ctx.scale(facing * s, s);
+  const skin = SKIN[player.number % SKIN.length];
+  const hair = HAIR[player.number % HAIR.length];
+  const kit = player.keeper ? team.keeper : team.kit;
+  const kitDark = player.keeper ? "#d9a400" : team.kitDark;
+  // far leg + far arm (behind torso)
+  limb(ctx, -3, -26, -6 - run * 9, -14, -8 - run * 15, 0, 7, skin);
+  limb(ctx, -8, -48, -15 + run * 7, -36, -13 + run * 11, -26, 6, skin);
+  // torso: tapered kit with sash and number
+  ctx.fillStyle = kit;
+  ctx.beginPath();
+  ctx.moveTo(-11, -56); ctx.lineTo(11, -56); ctx.lineTo(8, -27); ctx.lineTo(-8, -27); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = team.trim;
+  ctx.beginPath();
+  ctx.moveTo(-11, -50); ctx.lineTo(11, -58); ctx.lineTo(11, -51); ctx.lineTo(-10, -43); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = kitDark; ctx.fillRect(-8, -30, 16, 4);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 13px Trebuchet MS, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(String(player.number), 0, -40);
+  // shorts
+  ctx.fillStyle = team.shorts;
+  ctx.beginPath();
+  ctx.moveTo(-9, -28); ctx.lineTo(9, -28); ctx.lineTo(10, -17); ctx.lineTo(2, -17); ctx.lineTo(0, -23);
+  ctx.lineTo(-2, -17); ctx.lineTo(-10, -17); ctx.closePath(); ctx.fill();
+  // near leg with sock + boot
+  const kick = player.pose === "kick" ? 16 : 0;
+  limb(ctx, 4, -20, 7 + run * 10 + kick * 0.4, -10, 9 + run * 16 + kick, -1 - kick * 0.5, 7.5, skin);
+  ctx.strokeStyle = team.socks; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(8 + run * 13 + kick * 0.8, -6); ctx.lineTo(9 + run * 16 + kick, -1 - kick * 0.5); ctx.stroke();
+  ctx.fillStyle = "#1d1d2b";
+  ctx.beginPath(); ctx.ellipse(12 + run * 16 + kick, 0 - kick * 0.5, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+  // near arm, keeper gloves
+  limb(ctx, 9, -52, 16 - run * 8, -40, 14 - run * 12, -29, 6.5, skin);
+  if (player.keeper) {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(14 - run * 12, -28, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-13 + run * 11, -25, 5.5, 0, Math.PI * 2); ctx.fill();
   }
-  clampToPitch(p, 24);
-  if (keys.switchPressed) switchActive();
-}
-
-function switchActive() {
-  // Q / auto-switch: control jumps to the outfield teammate nearest the ball.
-  const next = nearestTeammate(0, S.ball.x, S.ball.y, true);
-  if (next) S.active = next;
-}
-
-function humanPass(through) {
-  const p = S.active;
-  if (!p || S.owner !== p) return;
-  let target = null, bestScore = -1e9;
-  for (const mate of S.players) {
-    if (mate.team !== 0 || mate === p || mate.role === "keeper") continue;
-    const ahead = (mate.x - p.x) * p.face;
-    const d = dist(p.x, p.y, mate.x, mate.y);
-    const score = ahead * 1.4 - d * 0.55 + (through ? ahead * 0.8 : 0);
-    if (score > bestScore) { bestScore = score; target = mate; }
+  // head with hair cap and headband for the captain
+  ctx.fillStyle = skin;
+  ctx.beginPath(); ctx.arc(1, -65, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = hair;
+  ctx.beginPath(); ctx.arc(0, -68, 9, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+  if (player.number === 9 || player.number === 10) {
+    ctx.fillStyle = "#ffd23f"; ctx.fillRect(-8, -70, 18, 4);
   }
-  if (!target) return;
-  const lead = through ? 110 : 26;
-  const tx = target.x + p.face * lead + target.vx * 0.25;
-  const ty = target.y + target.vy * 0.25;
-  S.stats.passes[0]++;
-  kickBall(p, tx, ty, through ? TUNING.throughSpeed : TUNING.passSpeed, through ? 90 : 0);
+  ctx.restore();
+  if (player.controlled) drawControlMarker(ctx, player, s, time);
 }
 
-function humanPassToPoint(x, y) {
-  const p = S.active;
-  if (!p || S.owner !== p) return;
-  S.stats.passes[0]++;
-  kickBall(p, x, y, TUNING.passSpeed + dist(p.x, p.y, x, y) * 0.35, 0);
+function drawControlMarker(ctx, player, s, time) {
+  const pulse = 1 + Math.sin(time * 6) * 0.08;
+  ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(player.x, player.y + 3, 20 * s * pulse, 7 * s, 0, 0, Math.PI * 2); ctx.stroke();
+  if (player.pose === "bicycle") return; // airborne hero: no floating marker triangle
+  ctx.fillStyle = "#ffd23f";
+  ctx.beginPath();
+  ctx.moveTo(player.x, player.y - 92 * s);
+  ctx.lineTo(player.x - 8, player.y - 104 * s);
+  ctx.lineTo(player.x + 8, player.y - 104 * s);
+  ctx.closePath(); ctx.fill();
 }
 
-function humanShoot(charge) {
-  const p = S.active;
-  if (!p) return;
-  // Bicycle kick: shoot while a loose airborne ball drops near you.
-  if (S.owner !== p && !S.owner && S.ball.z > 26 && dist(p.x, p.y, S.ball.x, S.ball.y) < 74) {
-    p.bicycle = 0.7;
-    p.face = 1;
-    S.stats.shots[0]++;
-    const gy = goalCenterY() + (keys.up ? -52 : keys.down ? 52 : rand(-30, 30));
-    kickBall(p, attackGoalX(0) + 30, gy, TUNING.shotSpeed * 0.96, 430);
-    S.ball.x = p.x + 16; S.ball.y = p.y - 6; S.ball.z = 54;
-    spawnSand(p.x, p.y + 18, 18, 130);
-    S.banner = "BICYCLE KICK!"; S.bannerSub = "overhead on the sand";
-    setTimeoutBanner(1.2);
-    playCrowdRise();
-    return;
+export function drawBall(ctx, ball, time) {
+  const lift = ball.z;
+  const big = ball.renderScale || 1;
+  // hero shot: thick dotted arc from the boot, over the keeper, to the top corner
+  if (ball.heroShot && ball.trail && ball.trail.length > 1) {
+    ball.trail.forEach((p, i) => {
+      const t = i / (ball.trail.length - 1);
+      const dr = 4.5 + Math.sin(t * Math.PI) * 4.5;
+      ctx.fillStyle = "rgba(255,210,63,0.95)";
+      ctx.beginPath(); ctx.arc(p.x, p.y - p.z, dr + 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(p.x, p.y - p.z, dr, 0, Math.PI * 2); ctx.fill();
+    });
   }
-  if (S.owner !== p) return;
-  S.stats.shots[0]++;
-  const aimY = goalCenterY() + (keys.up ? -56 : keys.down ? 56 : (p.y < goalCenterY() ? 40 : -40));
-  const power = TUNING.shotSpeed * (0.78 + charge * 0.45);
-  const lift = 120 + charge * 460;    // held shot rises — and swerves in the gust
-  kickBall(p, attackGoalX(0) + 26, aimY, power, lift);
-  playCrowdRise();
-}
-
-function humanPress() {
-  const p = S.active;
-  if (!p || S.phase !== "play") return;
-  if (S.owner && S.owner.team === 1) {
-    const carrier = S.owner;
-    if (dist(p.x, p.y, carrier.x, carrier.y) < TUNING.tackleRange + 14) {
-      // Shoulder-to-shoulder on sand: carrier stumbles, ball squirts loose.
-      carrier.stumble = 0.85;
-      S.owner = null;
-      S.ball.vx = p.face * 260 + rand(-60, 60);
-      S.ball.vy = rand(-190, 190);
-      S.ball.loose = 0.28;
-      spawnSand(carrier.x, carrier.y + 16, 14, 110);
-      playTackle();
-      return;
-    }
+  ctx.fillStyle = "rgba(90,40,60,0.35)";
+  ctx.beginPath(); ctx.ellipse(ball.x + lift * 0.35, ball.y + 4, 11 * big, 4 * big, 0, 0, Math.PI * 2); ctx.fill();
+  const r = (10 + lift * 0.03) * big;
+  const y = ball.y - lift;
+  const grad = ctx.createRadialGradient(ball.x - 3, y - 4, 2, ball.x, y, r + 2);
+  grad.addColorStop(0, "#ffffff"); grad.addColorStop(1, "#cfd8dc");
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(ball.x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#173f5f";
+  for (let i = 0; i < 5; i++) {
+    const a = ball.spin + (i / 5) * Math.PI * 2;
+    ctx.beginPath(); ctx.arc(ball.x + Math.cos(a) * r * 0.58, y + Math.sin(a) * r * 0.58, r * 0.24, 0, Math.PI * 2); ctx.fill();
   }
-  // Otherwise press = sprint burst toward the ball carrier.
-  p.stamina = Math.max(0, p.stamina - 0.06);
-  movePlayer(p, S.ball.x, S.ball.y, TUNING.sprintSpeed, 1 / 30);
-}
-
-function updatePlayerTimers(dt) {
-  for (const p of S.players) {
-    p.cooldown = Math.max(0, p.cooldown - dt);
-    p.dive = Math.max(0, p.dive - dt);
-    p.kickAnim = Math.max(0, p.kickAnim - dt);
-    p.bicycle = Math.max(0, p.bicycle - dt);
-    p.stumble = Math.max(0, p.stumble - dt);
-    if (S.phase !== "goal") p.celebrate = Math.max(0, p.celebrate - dt);
-    if (p !== S.active) p.stamina = Math.min(1, p.stamina + TUNING.staminaRegen * 0.6 * dt);
+  ctx.strokeStyle = "rgba(20,40,60,0.65)"; ctx.lineWidth = 1.4 * big;
+  ctx.beginPath(); ctx.arc(ball.x, y, r, 0, Math.PI * 2); ctx.stroke();
+  if (!ball.heroShot && ball.trail && ball.trail.length > 1) {
+    ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath();
+    ball.trail.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y - p.z); else ctx.lineTo(p.x, p.y - p.z); });
+    ctx.stroke();
   }
 }
