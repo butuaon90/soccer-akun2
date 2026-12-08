@@ -1,48 +1,41 @@
-# Sunset Shores 7v7 — Gust & Bicycle Beach Cup
+# Sunset Shores 9v9 — Golden-Hour Beach Soccer
 
-[![make.fun bounty](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/bounties/best-soccer-game-20261207-1600)
-[![rank](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/rank.svg)](https://make.fun/bounties/best-soccer-game-20261207-1600)
-[![reward](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/reward.svg)](https://make.fun/bounties/best-soccer-game-20261207-1600)
+![make.fun](https://make.fun/badge/best-soccer-game-20261207-1600.svg)
+![rank](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/rank.svg)
+![reward](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/reward.svg)
 
-A complete **7v7 beach soccer match** at sunset: fourteen expressive players
-(including two diving keepers), a full sand pitch with two big netted goals,
-a live scoreboard and match clock, and a full-time statistics screen.
+A complete 9v9 soccer game on a sand pitch at golden hour: articulated players
+with numbered kits and long sunset shadows, a glowing offside line, dugout
+substitutes, lantern strings over the terrace, sea-gust swerve, diving keepers,
+bicycle kicks and a penalty shootout under the lanterns if the final is level.
 
-## Features
-
-- **7v7 formations** — keeper, two backs, two mids, two forwards per side,
-  with formation shift, pressing, runs in behind and AI pass/shoot decisions.
-- **Sea-gust swerve** — a visible gust meter, fluttering corner flags and
-  palm fronds show the wind that bends rising shots in the air.
-- **Bicycle kicks** — press K while a loose ball drops near you for an
-  overhead kick; keepers answer with full-stretch diving saves.
-- **Sand physics** — passes travel then grip in the sand, through balls run
-  into space, charged shots rise, posts ping, tackles spill the ball loose.
-- **Heat stamina** — sprinting drains the bar over your player; pressing
-  non-stop leaves you walking.
-- **Live match stats** — shots, on target, passes, possession and saves,
-  on screen during play and in full at full time.
-- Synthesized WebAudio: sea, crowd that rises for shots and erupts for
-  goals, kicks, posts, saves and the referee's whistle. No audio files.
+Shorebreak (teal) vs Coral Cove (coral) — original teams, art and procedural
+WebAudio sound. No network, no build step: open `game/index.html` in desktop
+Chrome and play.
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| WASD / arrows | Move |
-| Shift | Sprint (drains stamina) |
-| J (hold = longer) | Pass |
-| U | Through ball |
-| K (hold = higher) | Rising shot — K under a dropping ball = bicycle kick |
-| Space | Press / tackle |
-| Q | Switch player |
-| Mouse click | Pass to that spot on the sand |
-| Right mouse (hold) | Charged shot |
-| R | Rematch after full time |
+- **WASD / arrows** — move the highlighted player
+- **J** — pass · **K** — through ball into space
+- **Hold SPACE / L** — charge a rising shot, release to strike (mouse aims)
+- **SHIFT** — sprint (drains stamina) · **Q** — switch player when defending
+- **Mouse click** — pass toward the cursor
+- **P** — pause · **R** — restart the match
 
-## Running
+Pressing wins the ball back, stamina rewards shaping a move instead of chasing,
+the sea gust bends long shots, and offside is enforced on every pass. Strike an
+airborne ball and your striker throws a bicycle kick. The clock runs to full
+time; a draw goes to a five-kick penalty shootout under the lanterns, with the
+dugout benches and the sand terrace reacting to every kick.
 
-Static files, no build step, no network: open `game/index.html` in Chrome,
-or serve the folder with any static server. `main.ts` hands the game in by
-copying `game/` and `screenshots/` to the output directory and writing
-`dossier.json` with the kit's `buildDossier`.
+## Structure
+
+- `game/src/config.js` — pitch geometry, kits, 9v9 formation, tuning
+- `game/src/engine.js` — match logic: physics, AI, keepers, offside, shootout
+- `game/src/pitch.js` — sunset sea, sand pitch, goals, crowd terrace, dugouts
+- `game/src/players.js` — articulated 3/4 footballers, diving/bicycle poses, ball
+- `game/src/hud.js` — scoreboard, match stats, gust meter, banners, shootout panel
+- `game/src/input.js` — keyboard and mouse
+- `game/src/audio.js` — procedural whistle, kicks, crowd and post ping
+- `game/src/staging.js` — deterministic `?shot=cover|goal|press|end` scenes
+- `game/src/main.js` — bootstrap, loop and render order
