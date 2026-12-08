@@ -1,8 +1,8 @@
 # Sunset Shores 9v9 — Golden-Hour Beach Soccer
 
-![make.fun](https://make.fun/badge/best-soccer-game-20261207-1600.svg)
-![rank](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/rank.svg)
-![reward](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/reward.svg)
+[![make.fun · best-soccer-game-20261207-1600](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
+[![rank](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
+[![reward](https://make.fun/badge/best-soccer-game-20261207-1600/butuaon90/soccer-akun2/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 
 A complete 9v9 soccer game on a sand pitch at golden hour: articulated players
 with numbered kits and long sunset shadows, a glowing offside line, dugout
